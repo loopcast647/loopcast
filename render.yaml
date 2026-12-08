@@ -1,0 +1,33 @@
+# Render Blueprint — LoopCast streaming server (free web service)
+# Deploy with: Render dashboard > Blueprints > New Blueprint Instance,
+# point it at the repo containing this file. Render reads it and
+# creates the web service below. No card is needed for the free plan.
+services:
+  - type: web
+    name: loopcast-server
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      # Render sets PORT itself — do not set it here.
+      - key: YOUTUBE_RTMP_URL
+        value: rtmp://a.rtmp.youtube.com/live2
+      - key: YOUTUBE_STREAM_KEY
+        sync: false
+      - key: FACEBOOK_RTMP_URL
+        value: rtmps://live-api-s.facebook.com:443/rtmp/
+      - key: FACEBOOK_STREAM_KEY
+        sync: false
+      # Optional: enables live viewer counts on the dashboard.
+      - key: YOUTUBE_API_KEY
+        sync: false
+      # NOTE: Firebase Admin token verification needs a
+      # service-account.json FILE on the server (server.js reads a
+      # file path, not JSON text). Render free has no easy way to
+      # place that file, so a Render test runs in DEV MODE — tokens
+      # are NOT verified. That is fine for a private test with only
+      # your own stream key, never for a public service. Keep the
+      # service URL private and set a strong stream key.

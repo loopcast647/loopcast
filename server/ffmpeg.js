@@ -1,0 +1,206 @@
+/**
+ * LoopCast — FFmpeg loop controller.
+ * One FFmpeg process per destination platform, so if YouTube fails,
+ * Facebook keeps streaming (and vice versa).
+ *
+ * Loop: ffmpeg -stream_loop -1 -re -i <video> ... -f flv <rtmp>
+ * -stream_loop -1 = infinite seamless loop, original audio copied
+ * where possible, re-encoded only when the target quality demands it.
+ */
+"use strict";
+
+const { spawn } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+
+/* FFmpeg binary — NO manual FFmpeg install needed (2026-12-08).
+ * Resolution order:
+ *   1. FFMPEG_PATH env var (explicit override)
+ *   2. ffmpeg-static npm package — `npm install` downloads a ready
+ *      FFmpeg binary into node_modules, so a fresh laptop only needs
+ *      Node.js installed by hand. (The laptop package lists
+ *      ffmpeg-static as a dependency; the server package does too,
+ *      so this file can require it from either install.)
+ *   3. System `ffmpeg` on PATH (fallback, e.g. a laptop that already
+ *      has FFmpeg, or a dev machine).
+ * If the static binary path is missing/unusable, fall back silently.
+ */
+let FFMPEG_BIN = process.env.FFMPEG_PATH || null;
+if (!FFMPEG_BIN) {
+  try {
+    const staticBin = require("ffmpeg-static");
+    if (typeof staticBin === "string" && staticBin && fs.existsSync(staticBin)) {
+      FFMPEG_BIN = staticBin;
+    }
+  } catch (e) { /* ffmpeg-static not installed — fall through to system ffmpeg */ }
+}
+if (!FFMPEG_BIN) FFMPEG_BIN = "ffmpeg";
+
+const QUALITY = {
+  "720p":  { scale: "1280:720",  videoBitrate: "2500k", maxrate: "2800k", bufsize: "5600k", audioBitrate: "128k" },
+  "1080p": { scale: "1920:1080", videoBitrate: "4500k", maxrate: "5000k", bufsize: "10000k", audioBitrate: "160k" },
+  "2160p": { scale: "3840:2160", videoBitrate: "12000k", maxrate: "13500k", bufsize: "27000k", audioBitrate: "192k" },
+};
+
+/** Build the ffmpeg argument list for one platform. */
+function buildArgs(videoPath, rtmpUrl, quality) {
+  const q = QUALITY[quality] || QUALITY["720p"];
+  return [
+    "-stream_loop", "-1",   // infinite loop
+    "-re",                  // read input at native frame rate (real-time)
+    "-i", videoPath,
+    "-vf", `scale=${q.scale}`,
+    "-c:v", "libx264",
+    "-preset", "veryfast",
+    "-b:v", q.videoBitrate,
+    "-maxrate", q.maxrate,
+    "-bufsize", q.bufsize,
+    "-pix_fmt", "yuv420p",
+    "-g", "60",             // keyframe every 2s at 30fps
+    "-c:a", "aac",
+    "-b:a", q.audioBitrate, // original audio, re-encoded to AAC for RTMP
+    "-ar", "44100",
+    "-f", "flv",
+    rtmpUrl,
+  ];
+}
+
+/** Resolve a Drive share link to a direct download URL. */
+function driveDirectUrl(link) {
+  const m = link.match(/\/d\/([a-zA-Z0-9_-]+)/) || link.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (!m) return null;
+  return `https://drive.google.com/uc?export=download&id=${m[1]}`;
+}
+
+/** Download a video from a link (Drive or direct file URL) to disk.
+ * Drive files over ~100 MB do not download directly: Google first
+ * returns a "download anyway" confirm page (text/html) with a
+ * confirm token. We follow that token once, then expect a video.
+ * A link that is not shared as "Anyone with the link" also returns
+ * an HTML page — that is reported as a clear error, not a video.
+ */
+async function downloadVideo(link, destPath) {
+  const fetch = (await import("node-fetch")).default;
+  let url = link;
+  const isDrive = /drive\.google\.com/.test(link);
+  if (isDrive) {
+    url = driveDirectUrl(link);
+    if (!url) throw new Error("Could not read this Drive link. Make sure it is shared as 'Anyone with the link'.");
+  }
+  let res = await fetch(url, { redirect: "follow" });
+  if (!res.ok) throw new Error(`Download failed (HTTP ${res.status}). Check the link is public and the file is a video.`);
+  let type = (res.headers.get("content-type") || "").toLowerCase();
+  if (type.includes("text/html")) {
+    if (!isDrive) {
+      throw new Error("The link returned a web page, not a video file. For Drive, share the file as 'Anyone with the link'.");
+    }
+    // Large Drive file: Google asks to confirm the download. The
+    // confirm token is in the page as confirm=<token> (or as a
+    // hidden input). Follow it once; if the result is still HTML,
+    // the file is not publicly downloadable.
+    const html = await res.text();
+    const tokenMatch = html.match(/confirm=([0-9A-Za-z_-]+)/)
+      || html.match(/name="confirm"\s+value="([^"]+)"/)
+      || html.match(/name="uuid"\s+value="([^"]+)"/);
+    if (!tokenMatch) {
+      throw new Error("Drive returned a web page, not a video file. Share the file as 'Anyone with the link' (and check the file is a video, not a folder).");
+    }
+    const sep = url.includes("?") ? "&" : "?";
+    const confirmParam = html.includes('name="uuid"') ? "uuid" : "confirm";
+    res = await fetch(`${url}${sep}${confirmParam}=${encodeURIComponent(tokenMatch[1])}`, { redirect: "follow" });
+    if (!res.ok) throw new Error(`Download failed after Drive confirmation (HTTP ${res.status}).`);
+    type = (res.headers.get("content-type") || "").toLowerCase();
+    if (type.includes("text/html")) {
+      throw new Error("Drive still returned a web page after confirmation. The file may not be shared as 'Anyone with the link', or it is too large for a direct download.");
+    }
+  }
+  await fs.promises.mkdir(path.dirname(destPath), { recursive: true });
+  const file = fs.createWriteStream(destPath);
+  await new Promise((resolve, reject) => {
+    res.body.pipe(file);
+    res.body.on("error", reject);
+    file.on("finish", resolve);
+    file.on("error", reject);
+  });
+  const stat = await fs.promises.stat(destPath);
+  if (stat.size === 0) throw new Error("Downloaded file is empty (0 bytes) — the video may be corrupt or the link is wrong.");
+  return destPath;
+}
+
+/**
+ * LoopStreamer — manages one platform's FFmpeg process with auto-restart.
+ * Events via callbacks: onLog(line), onExit(code), onRestart(attempt).
+ */
+class LoopStreamer {
+  constructor({ platform, videoPath, rtmpUrl, quality, restartDelayMs = 5000, maxRestartsPerHour = 20, onLog = () => {}, onState = () => {} }) {
+    this.platform = platform;
+    this.videoPath = videoPath;
+    this.rtmpUrl = rtmpUrl;
+    this.quality = quality;
+    this.restartDelayMs = restartDelayMs;
+    this.maxRestartsPerHour = maxRestartsPerHour;
+    this.onLog = onLog;
+    this.onState = onState;
+    this.proc = null;
+    this.stopped = false;
+    this.restarts = []; // timestamps of restarts in the last hour
+    this.startedAt = null;
+    this.restartCount = 0;
+  }
+
+  start() {
+    this.stopped = false;
+    this.startedAt = Date.now();
+    this.spawn();
+  }
+
+  spawn() {
+    if (this.stopped) return;
+    const args = buildArgs(this.videoPath, this.rtmpUrl, this.quality);
+    this.onLog(`[${this.platform}] ffmpeg ${args.join(" ")}`);
+    this.proc = spawn(FFMPEG_BIN, args, { stdio: ["ignore", "pipe", "pipe"] });
+    this.onState(this.platform, "live");
+    let lastErr = "";
+    this.proc.stderr.on("data", (d) => {
+      const line = d.toString().trim();
+      if (line) lastErr = line;
+      if (/error|failed|invalid/i.test(line)) this.onLog(`[${this.platform}] ${line}`);
+    });
+    this.proc.on("exit", (code) => {
+      this.proc = null;
+      if (this.stopped) { this.onState(this.platform, "stopped"); return; }
+      this.onLog(`[${this.platform}] ffmpeg exited (code ${code}). Last error: ${lastErr || "none"}`);
+      this.scheduleRestart();
+    });
+    this.proc.on("error", (err) => {
+      this.onLog(`[${this.platform}] could not start ffmpeg (${FFMPEG_BIN}): ${err.message}. Run npm install again — it downloads FFmpeg automatically.`);
+      this.scheduleRestart();
+    });
+  }
+
+  scheduleRestart() {
+    const now = Date.now();
+    this.restarts = this.restarts.filter((t) => now - t < 3600_000);
+    if (this.restarts.length >= this.maxRestartsPerHour) {
+      this.onLog(`[${this.platform}] too many restarts (${this.maxRestartsPerHour}/hour) — giving up. Check the stream key and video.`);
+      this.onState(this.platform, "failed");
+      return;
+    }
+    this.restarts.push(now);
+    this.restartCount += 1;
+    this.onState(this.platform, "restarting");
+    this.onLog(`[${this.platform}] auto-restarting in ${this.restartDelayMs / 1000}s (attempt ${this.restartCount})…`);
+    setTimeout(() => this.spawn(), this.restartDelayMs);
+  }
+
+  stop() {
+    this.stopped = true;
+    if (this.proc) { this.proc.kill("SIGINT"); this.proc = null; }
+    this.onState(this.platform, "stopped");
+  }
+
+  get uptimeMs() { return this.startedAt ? Date.now() - this.startedAt : 0; }
+  get running() { return !!this.proc; }
+}
+
+module.exports = { LoopStreamer, buildArgs, downloadVideo, driveDirectUrl, QUALITY, FFMPEG_BIN };
