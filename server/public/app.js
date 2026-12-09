@@ -387,9 +387,19 @@ document.querySelectorAll('input[name="connectMode"]').forEach((r) => {
     $("streamKeyBox").classList.toggle("hidden", document.querySelector('input[name="connectMode"]:checked').value !== "streamkey");
   });
 });
+/* Show Stream Key fields only for the platforms ticked above:
+   YouTube only → only YouTube key; Facebook only → only Facebook
+   key; both → both. (2026-12-09, user feedback.) */
+function syncKeyBoxes() {
+  $("ytKeyBox").classList.toggle("hidden", !$("destYt").checked);
+  $("fbKeyBox").classList.toggle("hidden", !$("destFb").checked);
+}
+$("destYt").addEventListener("change", syncKeyBoxes);
 $("destFb").addEventListener("change", () => {
   $("facebookDestBox").classList.toggle("hidden", !$("destFb").checked);
+  syncKeyBoxes();
 });
+syncKeyBoxes();
 document.querySelectorAll('input[name="startMode"]').forEach((r) => {
   r.addEventListener("change", () => {
     $("scheduleBox").classList.toggle("hidden", document.querySelector('input[name="startMode"]:checked').value !== "schedule");

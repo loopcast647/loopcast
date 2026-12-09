@@ -176,16 +176,20 @@
           <label class="check"><input type="radio" name="connectMode" value="google" checked> Google login (YouTube channel via OAuth)</label>
           <label class="check"><input type="radio" name="connectMode" value="streamkey"> Stream Key + RTMP URL (paste)</label>
           <div id="streamKeyBox" class="stack hidden">
+            <div id="ytKeyBox" class="stack">
             <label>YouTube RTMP URL <input id="ytRtmpInput" type="text" value="rtmp://a.rtmp.youtube.com/live2" autocomplete="off"></label>
             <label>YouTube Stream Key
               <span class="key-row"><input id="ytKeyInput" type="password" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx-xxxx">
               <button class="btn small" type="button" id="toggleYtKey">Show</button></span>
             </label>
+            </div>
+            <div id="fbKeyBox" class="stack hidden">
             <label>Facebook RTMP URL <input id="fbRtmpInput" type="text" value="rtmps://live-api-s.facebook.com:443/rtmp/" autocomplete="off"></label>
             <label>Facebook Stream Key
               <span class="key-row"><input id="fbKeyInput" type="password" autocomplete="off" placeholder="Facebook stream key">
               <button class="btn small" type="button" id="toggleFbKey">Show</button></span>
             </label>
+            </div>
             <p class="muted small">Stream keys are secrets. They are sent to your own streaming server only, and are never stored in the web app or the repo.</p>
           </div>
         </fieldset>
