@@ -1,0 +1,7 @@
+# Railway (Nixpacks) build config — install a system FFmpeg.
+# ffmpeg-static segfaults (SIGSEGV) on Railway when decoding VP9,
+# while the same binary works locally; the distro ffmpeg build is
+# the fallback. Placed in server/ because Railway's Root Directory
+# for this service is "server".
+[phases.setup]
+nixPkgs = ["ffmpeg"]

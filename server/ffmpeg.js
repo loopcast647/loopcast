@@ -16,16 +16,23 @@ const path = require("path");
 /* FFmpeg binary — NO manual FFmpeg install needed (2026-12-08).
  * Resolution order:
  *   1. FFMPEG_PATH env var (explicit override)
- *   2. ffmpeg-static npm package — `npm install` downloads a ready
+ *   2. System `ffmpeg` on PATH — preferred on Railway, because
+ *      ffmpeg-static segfaults (SIGSEGV) there when decoding VP9
+ *      (2026-12-09), while the same binary works locally. The
+ *      system build comes from nixpacks.toml (nixPkgs ffmpeg).
+ *   3. ffmpeg-static npm package — `npm install` downloads a ready
  *      FFmpeg binary into node_modules, so a fresh laptop only needs
- *      Node.js installed by hand. (The laptop package lists
- *      ffmpeg-static as a dependency; the server package does too,
- *      so this file can require it from either install.)
- *   3. System `ffmpeg` on PATH (fallback, e.g. a laptop that already
- *      has FFmpeg, or a dev machine).
+ *      Node.js installed by hand.
  * If the static binary path is missing/unusable, fall back silently.
  */
 let FFMPEG_BIN = process.env.FFMPEG_PATH || null;
+if (!FFMPEG_BIN) {
+  try {
+    const { execSync } = require("child_process");
+    const sys = execSync("command -v ffmpeg", { encoding: "utf8" }).trim();
+    if (sys) FFMPEG_BIN = sys;
+  } catch (e) { /* no system ffmpeg — fall through to ffmpeg-static */ }
+}
 if (!FFMPEG_BIN) {
   try {
     const staticBin = require("ffmpeg-static");
