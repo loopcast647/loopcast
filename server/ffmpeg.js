@@ -99,15 +99,33 @@ async function downloadVideo(link, destPath) {
     // hidden input). Follow it once; if the result is still HTML,
     // the file is not publicly downloadable.
     const html = await res.text();
-    const tokenMatch = html.match(/confirm=([0-9A-Za-z_-]+)/)
-      || html.match(/name="confirm"\s+value="([^"]+)"/)
-      || html.match(/name="uuid"\s+value="([^"]+)"/);
-    if (!tokenMatch) {
+    // Large-file confirm page has BOTH hidden inputs: confirm="t"
+    // and uuid="<real token>". The download needs uuid=<real token>,
+    // NOT confirm=t — taking the first match used to send uuid=t
+    // and Google returned the warning page again (bug found 2026-12-09
+    // on a 162 MB .webm). Prefer uuid when present.
+    const uuidMatch = html.match(/name="uuid"\s+value="([^"]+)"/);
+    const confirmMatch = html.match(/name="confirm"\s+value="([^"]+)"/)
+      || html.match(/confirm=([0-9A-Za-z_-]+)/);
+    if (!uuidMatch && !confirmMatch) {
       throw new Error("Drive returned a web page, not a video file. Share the file as 'Anyone with the link' (and check the file is a video, not a folder).");
     }
-    const sep = url.includes("?") ? "&" : "?";
-    const confirmParam = html.includes('name="uuid"') ? "uuid" : "confirm";
-    res = await fetch(`${url}${sep}${confirmParam}=${encodeURIComponent(tokenMatch[1])}`, { redirect: "follow" });
+    // The confirm form posts to drive.usercontent.google.com/download
+    // with BOTH confirm=t and uuid=<token> — sending only one of them
+    // (or sending them to drive.google.com/uc) returns the warning
+    // page again. Verified 2026-12-09 on a 162 MB .webm.
+    const idMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    const fileId = idMatch ? idMatch[1] : null;
+    let confirmUrl;
+    if (fileId && uuidMatch) {
+      confirmUrl = `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=${encodeURIComponent(confirmMatch ? confirmMatch[1] : "t")}&uuid=${encodeURIComponent(uuidMatch[1])}`;
+    } else {
+      const sep = url.includes("?") ? "&" : "?";
+      const confirmParam = uuidMatch ? "uuid" : "confirm";
+      const token = uuidMatch ? uuidMatch[1] : confirmMatch[1];
+      confirmUrl = `${url}${sep}${confirmParam}=${encodeURIComponent(token)}`;
+    }
+    res = await fetch(confirmUrl, { redirect: "follow" });
     if (!res.ok) throw new Error(`Download failed after Drive confirmation (HTTP ${res.status}).`);
     type = (res.headers.get("content-type") || "").toLowerCase();
     if (type.includes("text/html")) {
