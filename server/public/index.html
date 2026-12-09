@@ -14,7 +14,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div class="brand">▶ LoopCast</div>
+  <div class="brand"><span class="logo">▶</span> LoopCast <span class="live-badge">LOOP • LIVE</span></div>
   <div class="top-actions">
     <button id="themeToggle" class="btn ghost" type="button" aria-label="Toggle dark / light">☾ Dark</button>
     <span id="userChip" class="user-chip hidden"></span>
@@ -27,10 +27,10 @@
   <p id="infoBox" class="info hidden" role="status"></p>
 
   <!-- ============ AUTH ============ -->
-  <section id="authView" class="card">
+  <section id="authView" class="card hero">
     <h1>Loop your video, live.</h1>
     <p class="muted">Upload a video once. LoopCast streams it in a loop to YouTube and/or Facebook until you stop it — from the cloud, so your phone can be off.</p>
-    <button id="googleBtn" class="btn primary" type="button">Continue with Google</button>
+    <button id="googleBtn" class="btn primary google-btn" type="button"><span class="g-mark">G</span> Continue with Google</button>
     <div class="divider"><span>or with email</span></div>
     <form id="emailForm" class="stack">
       <label>Email <input id="emailInput" type="email" required autocomplete="email" placeholder="you@example.com"></label>
@@ -45,8 +45,14 @@
 
   <!-- ============ APP ============ -->
   <section id="appView" class="hidden">
-    <section class="card status-card">
-      <div>
+    <div class="steps">
+      <div class="step"><b>1</b>Choose video</div>
+      <div class="step"><b>2</b>Set up stream</div>
+      <div class="step"><b>3</b>Go Live</div>
+    </div>
+    <section class="card status-card" id="statusCard">
+      <div class="status-dot" id="statusDot"></div>
+      <div class="grow">
         <h2 id="statusTitle">Stream is OFF</h2>
         <p class="muted" id="statusDetail">No stream running. Set up a stream below.</p>
         <p class="muted" id="statusMeta"></p>
@@ -57,7 +63,7 @@
     </section>
 
     <section class="card">
-      <h2>1. Choose a video</h2>
+      <h2><span class="step-num">1</span> Choose a video</h2>
       <div class="tabs" role="tablist">
         <button class="tab active" type="button" data-tab="fileTab">Upload file</button>
         <button class="tab" type="button" data-tab="linkTab">Drive / link</button>
@@ -99,7 +105,7 @@
     </section>
 
     <section class="card">
-      <h2>2. Stream setup</h2>
+      <h2><span class="step-num">2</span> Stream setup</h2>
       <form id="streamForm" class="stack">
         <div class="grid2">
           <label>Stream title <input id="titleInput" type="text" required maxlength="100" placeholder="My 24×7 live stream"></label>
@@ -166,9 +172,11 @@
 
         <fieldset>
           <legend>Where to go live — choose per stream</legend>
-          <label class="check"><input type="checkbox" id="destYt" checked> YouTube</label>
-          <label class="check"><input type="checkbox" id="destFb"> Facebook</label>
-          <p class="muted small">Pick YouTube only, Facebook only, or both together.</p>
+          <div class="dest-grid">
+            <label class="dest-card dest-yt"><input type="checkbox" id="destYt" checked> <span class="dest-icon">▶</span><span><strong>YouTube</strong><small>Stream to your channel</small></span><span class="tick">✓</span></label>
+            <label class="dest-card dest-fb"><input type="checkbox" id="destFb"> <span class="dest-icon">f</span><span><strong>Facebook</strong><small>Page, Profile or Group</small></span><span class="tick">✓</span></label>
+          </div>
+          <p class="muted small">Tap to select — YouTube only, Facebook only, or both together.</p>
         </fieldset>
 
         <fieldset id="connectBox">
@@ -234,15 +242,15 @@
 
         <label class="check"><input type="checkbox" id="swapMidstream"> Allow changing the video mid-stream without stopping (if off, changing the video stops and restarts the stream)</label>
 
-        <div class="row">
-          <button class="btn primary big" type="submit" id="goLiveBtn">▶ Go Live</button>
+        <div class="row cta-row">
+          <button class="btn primary big live-btn" type="submit" id="goLiveBtn">▶ Go Live</button>
           <button class="btn" type="button" id="scheduleBtn">Schedule stream</button>
         </div>
       </form>
     </section>
 
     <section class="card">
-      <h2>3. Dashboard — live stats</h2>
+      <h2><span class="step-num">3</span> Dashboard — live stats</h2>
       <div class="stat-grid">
         <div class="stat"><span class="stat-num" id="statViewers">—</span><span class="stat-label">Viewers now</span></div>
         <div class="stat"><span class="stat-num" id="statPeak">—</span><span class="stat-label">Peak viewers</span></div>
@@ -255,7 +263,7 @@
     </section>
 
     <section class="card">
-      <h2>4. Stream history</h2>
+      <h2><span class="step-num">4</span> Stream history</h2>
       <ul id="historyList" class="list"></ul>
       <p class="muted small" id="historyEmpty">No streams yet.</p>
     </section>

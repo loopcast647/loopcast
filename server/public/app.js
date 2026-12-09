@@ -581,6 +581,7 @@ async function refreshStatus() {
     $("statusTitle").textContent = "Stream is OFF";
     $("statusDetail").textContent = "No stream running. Set up a stream below.";
     $("statusMeta").textContent = "";
+    $("statusCard").classList.remove("is-live");
     hide($("stopBtn"));
     return;
   }
@@ -588,10 +589,12 @@ async function refreshStatus() {
   if (s.status === "scheduled") {
     $("statusTitle").textContent = "Stream scheduled";
     $("statusDetail").textContent = "Starts " + new Date(s.scheduleAt).toLocaleString() + " → " + s.destinations.join(" + ");
+    $("statusCard").classList.remove("is-live");
     hide($("stopBtn"));
     return;
   }
   $("statusTitle").textContent = "● LIVE — " + s.title;
+  $("statusCard").classList.add("is-live");
   $("statusDetail").textContent = "Looping " + s.video.name + " → " + s.destinations.join(" + ") + " · " + s.quality;
   $("statusMeta").textContent = "Started " + (s.startedAt ? s.startedAt.toDate().toLocaleString() : "");
   show($("stopBtn"));
