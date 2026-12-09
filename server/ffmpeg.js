@@ -182,7 +182,7 @@ class LoopStreamer {
     if (this.stopped) return;
     const args = buildArgs(this.videoPath, this.rtmpUrl, this.quality);
     // Never log the stream key: redact the last RTMP path segment.
-    const safeArgs = args.map((a) => (a === rtmpUrl ? rtmpUrl.replace(/\/[^/]+$/, "/***") : a));
+    const safeArgs = args.map((a) => (a === this.rtmpUrl ? this.rtmpUrl.replace(/\/[^/]+$/, "/***") : a));
     this.onLog(`[${this.platform}] ffmpeg ${safeArgs.join(" ")}`);
     this.proc = spawn(FFMPEG_BIN, args, { stdio: ["ignore", "pipe", "pipe"] });
     this.onState(this.platform, "live");
