@@ -187,15 +187,21 @@ class LoopStreamer {
     this.proc = spawn(FFMPEG_BIN, args, { stdio: ["ignore", "pipe", "pipe"] });
     this.onState(this.platform, "live");
     let lastErr = "";
+    const stderrTail = []; // keep last 30 stderr lines for diagnosis
     this.proc.stderr.on("data", (d) => {
-      const line = d.toString().trim();
-      if (line) lastErr = line;
-      if (/error|failed|invalid/i.test(line)) this.onLog(`[${this.platform}] ${line}`);
+      for (const line of d.toString().split("\n")) {
+        const t = line.trim();
+        if (!t) continue;
+        lastErr = t;
+        stderrTail.push(t);
+        if (stderrTail.length > 30) stderrTail.shift();
+      }
+      if (/error|failed|invalid/i.test(d.toString())) this.onLog(`[${this.platform}] ${d.toString().trim()}`);
     });
-    this.proc.on("exit", (code) => {
+    this.proc.on("exit", (code, signal) => {
       this.proc = null;
       if (this.stopped) { this.onState(this.platform, "stopped"); return; }
-      this.onLog(`[${this.platform}] ffmpeg exited (code ${code}). Last error: ${lastErr || "none"}`);
+      this.onLog(`[${this.platform}] ffmpeg exited (code ${code}, signal ${signal || "none"}). Last stderr: ${stderrTail.slice(-8).join(" | ") || lastErr || "none"}`);
       this.scheduleRestart();
     });
     this.proc.on("error", (err) => {
