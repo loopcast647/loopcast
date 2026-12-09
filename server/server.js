@@ -55,6 +55,16 @@ app.use(cors());
 app.use("/api/upload/chunk", express.raw({ type: () => true, limit: "10mb" }));
 app.use(express.json({ limit: "1mb" }));
 
+// Dashboard: serve the LoopCast web app (index.html/app.js/styles.css)
+// from ./public when present. The deploy step copies web/ into
+// server/public (the Docker build context is server/ only, so the
+// web files are not in the image otherwise). Locally public/ does
+// not exist and this is a no-op.
+const PUBLIC_DIR = path.join(__dirname, "public");
+if (fs.existsSync(path.join(PUBLIC_DIR, "index.html"))) {
+  app.use(express.static(PUBLIC_DIR));
+}
+
 const PORT = Number(process.env.PORT || 3000);
 // Render free: the disk is ephemeral, so downloads/uploads live in
 // /tmp and vanish on restart/redeploy (re-download from the Drive

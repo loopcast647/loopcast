@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LoopCast — Loop your video live on YouTube &amp; Facebook</title>
+<meta name="description" content="Upload a video and loop it live on YouTube and Facebook until you stop it. Cloud streaming — your phone can be off.">
+<link rel="stylesheet" href="styles.css">
+<!-- Firebase (compat builds for simplicity; versions pinned) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<!-- No firebase-storage script: videos are stored on the Oracle server disk, not Firebase Storage. -->
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">▶ LoopCast</div>
+  <div class="top-actions">
+    <button id="themeToggle" class="btn ghost" type="button" aria-label="Toggle dark / light">☾ Dark</button>
+    <span id="userChip" class="user-chip hidden"></span>
+    <button id="signOutBtn" class="btn ghost hidden" type="button">Sign out</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <p id="errorBox" class="error hidden" role="alert"></p>
+  <p id="infoBox" class="info hidden" role="status"></p>
+
+  <!-- ============ AUTH ============ -->
+  <section id="authView" class="card">
+    <h1>Loop your video, live.</h1>
+    <p class="muted">Upload a video once. LoopCast streams it in a loop to YouTube and/or Facebook until you stop it — from the cloud, so your phone can be off.</p>
+    <button id="googleBtn" class="btn primary" type="button">Continue with Google</button>
+    <div class="divider"><span>or with email</span></div>
+    <form id="emailForm" class="stack">
+      <label>Email <input id="emailInput" type="email" required autocomplete="email" placeholder="you@example.com"></label>
+      <label>Password <input id="passwordInput" type="password" required minlength="6" autocomplete="current-password" placeholder="••••••••"></label>
+      <div class="row">
+        <button class="btn primary" type="submit" id="emailSignInBtn">Sign in</button>
+        <button class="btn" type="button" id="emailSignUpBtn">Create account</button>
+      </div>
+    </form>
+    <p class="muted small">Firebase project: created from pathtodivinity2812@gmail.com. Only you can sign in for now.</p>
+  </section>
+
+  <!-- ============ APP ============ -->
+  <section id="appView" class="hidden">
+    <section class="card status-card">
+      <div>
+        <h2 id="statusTitle">Stream is OFF</h2>
+        <p class="muted" id="statusDetail">No stream running. Set up a stream below.</p>
+        <p class="muted" id="statusMeta"></p>
+      </div>
+      <div class="status-actions">
+        <button id="stopBtn" class="btn danger hidden" type="button">■ Stop stream</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>1. Choose a video</h2>
+      <div class="tabs" role="tablist">
+        <button class="tab active" type="button" data-tab="fileTab">Upload file</button>
+        <button class="tab" type="button" data-tab="linkTab">Drive / link</button>
+        <button class="tab" type="button" data-tab="libraryTab">Library</button>
+      </div>
+
+      <div id="fileTab" class="tab-panel">
+        <label class="drop" for="fileInput">Tap to choose a video — any format, any length
+          <input id="fileInput" type="file" accept="video/*" hidden>
+        </label>
+        <p class="muted small" id="fileName"></p>
+        <div id="uploadProgressWrap" class="progress-wrap hidden">
+          <div class="progress"><div id="uploadProgressBar"></div></div>
+          <p class="muted small"><span id="uploadProgressPct">0%</span> · <span id="uploadProgressState">Uploading…</span>
+            <button id="pauseUploadBtn" class="btn small ghost" type="button">Pause</button>
+            <button id="cancelUploadBtn" class="btn small ghost" type="button">Cancel</button></p>
+        </div>
+        <p class="muted small">Resumable upload — if the connection drops, it resumes where it stopped. Videos are stored on the cloud server (200&nbsp;GB free); delete old videos to reuse space.</p>
+      </div>
+
+      <div id="linkTab" class="tab-panel hidden">
+        <label>Video link (Google Drive share link, or a direct link to a video file)
+          <input id="videoLinkInput" type="url" placeholder="https://drive.google.com/file/d/…/view">
+        </label>
+        <p class="muted small">The server downloads the video from the link. Drive links must be shared as “Anyone with the link”. This is not a YouTube link.</p>
+        <button id="useLinkBtn" class="btn" type="button">Use this link</button>
+        <p class="muted small" id="linkStatus"></p>
+      </div>
+
+      <div id="libraryTab" class="tab-panel hidden">
+        <p class="muted">Your saved videos and drafts.</p>
+        <ul id="libraryList" class="list"></ul>
+        <p class="muted small" id="libraryEmpty">No videos saved yet.</p>
+      </div>
+
+      <h3>Preview</h3>
+      <video id="previewVideo" class="preview" controls preload="metadata" playsinline></video>
+      <p class="muted small" id="previewNote">Choose a video to preview it here before going live.</p>
+    </section>
+
+    <section class="card">
+      <h2>2. Stream setup</h2>
+      <form id="streamForm" class="stack">
+        <div class="grid2">
+          <label>Stream title <input id="titleInput" type="text" required maxlength="100" placeholder="My 24×7 live stream"></label>
+          <label>Quality (choose before going live)
+            <select id="qualitySelect">
+              <option value="720p" selected>720p HD</option>
+              <option value="1080p">1080p Full HD</option>
+              <option value="2160p">4K</option>
+            </select>
+          </label>
+        </div>
+        <label>Description <textarea id="descInput" rows="3" maxlength="5000" placeholder="What is this stream about?"></textarea></label>
+        <div class="row">
+          <button class="btn small" type="button" id="saveTemplateBtn">Save as template</button>
+          <select id="templateSelect" class="grow"><option value="">Use a saved template…</option></select>
+        </div>
+        <div class="grid2">
+          <label>Thumbnail — auto from video, or upload custom
+            <input id="thumbInput" type="file" accept="image/*">
+          </label>
+          <label>Tags (comma separated) <input id="tagsInput" type="text" placeholder="music, lofi, 24x7"></label>
+        </div>
+        <div class="grid2">
+          <label>Category
+            <select id="categorySelect">
+              <option value="22">People &amp; Blogs</option>
+              <option value="10">Music</option>
+              <option value="20">Gaming</option>
+              <option value="27">Education</option>
+              <option value="24">Entertainment</option>
+              <option value="25">News &amp; Politics</option>
+              <option value="28">Science &amp; Technology</option>
+              <option value="17">Sports</option>
+            </select>
+          </label>
+          <label>Privacy — select every time
+            <select id="privacySelect">
+              <option value="public" selected>Public</option>
+              <option value="unlisted">Unlisted</option>
+              <option value="private">Private</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid3">
+          <label>Made for Kids
+            <select id="kidsSelect">
+              <option value="no" selected>No</option>
+              <option value="yes">Yes</option>
+            </select>
+          </label>
+          <label>Live chat
+            <select id="chatSelect">
+              <option value="on" selected>On</option>
+              <option value="off">Off</option>
+            </select>
+          </label>
+          <label>Latency
+            <select id="latencySelect">
+              <option value="normal" selected>Normal</option>
+              <option value="low">Low latency</option>
+            </select>
+          </label>
+        </div>
+
+        <fieldset>
+          <legend>Where to go live — choose per stream</legend>
+          <label class="check"><input type="checkbox" id="destYt" checked> YouTube</label>
+          <label class="check"><input type="checkbox" id="destFb"> Facebook</label>
+          <p class="muted small">Pick YouTube only, Facebook only, or both together.</p>
+        </fieldset>
+
+        <fieldset id="connectBox">
+          <legend>How to connect</legend>
+          <label class="check"><input type="radio" name="connectMode" value="google" checked> Google login (YouTube channel via OAuth)</label>
+          <label class="check"><input type="radio" name="connectMode" value="streamkey"> Stream Key + RTMP URL (paste)</label>
+          <div id="streamKeyBox" class="stack hidden">
+            <label>YouTube RTMP URL <input id="ytRtmpInput" type="text" value="rtmp://a.rtmp.youtube.com/live2" autocomplete="off"></label>
+            <label>YouTube Stream Key
+              <span class="key-row"><input id="ytKeyInput" type="password" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx-xxxx">
+              <button class="btn small" type="button" id="toggleYtKey">Show</button></span>
+            </label>
+            <label>Facebook RTMP URL <input id="fbRtmpInput" type="text" value="rtmps://live-api-s.facebook.com:443/rtmp/" autocomplete="off"></label>
+            <label>Facebook Stream Key
+              <span class="key-row"><input id="fbKeyInput" type="password" autocomplete="off" placeholder="Facebook stream key">
+              <button class="btn small" type="button" id="toggleFbKey">Show</button></span>
+            </label>
+            <p class="muted small">Stream keys are secrets. They are sent to your own streaming server only, and are never stored in the web app or the repo.</p>
+          </div>
+        </fieldset>
+
+        <fieldset id="facebookDestBox" class="hidden">
+          <legend>Facebook destination</legend>
+          <label class="check"><input type="radio" name="fbDest" value="page" checked> Page</label>
+          <label class="check"><input type="radio" name="fbDest" value="profile"> Profile</label>
+          <label class="check"><input type="radio" name="fbDest" value="group"> Group</label>
+        </fieldset>
+
+        <fieldset>
+          <legend>When to start</legend>
+          <label class="check"><input type="radio" name="startMode" value="now" checked> Start now</label>
+          <label class="check"><input type="radio" name="startMode" value="schedule"> Schedule</label>
+          <div id="scheduleBox" class="stack hidden">
+            <label>Start at (your phone's timezone)
+              <input id="scheduleAtInput" type="datetime-local">
+            </label>
+            <label>Repeat
+              <select id="repeatSelect">
+                <option value="none">Once</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+              </select>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>When to stop</legend>
+          <label class="check"><input type="radio" name="stopMode" value="manual" checked> Manual — I press Stop</label>
+          <label class="check"><input type="radio" name="stopMode" value="timer"> Auto-stop after</label>
+          <label class="inline-label">Hours <input id="stopHoursInput" type="number" min="1" max="168" value="12" class="narrow"> (timer)</label>
+        </fieldset>
+
+        <fieldset>
+          <legend>After the stream</legend>
+          <label class="check"><input type="radio" name="afterMode" value="save" checked> Save this video in my library</label>
+          <label class="check"><input type="radio" name="afterMode" value="delete"> Delete the video after the stream</label>
+        </fieldset>
+
+        <label class="check"><input type="checkbox" id="swapMidstream"> Allow changing the video mid-stream without stopping (if off, changing the video stops and restarts the stream)</label>
+
+        <div class="row">
+          <button class="btn primary big" type="submit" id="goLiveBtn">▶ Go Live</button>
+          <button class="btn" type="button" id="scheduleBtn">Schedule stream</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>3. Dashboard — live stats</h2>
+      <div class="stat-grid">
+        <div class="stat"><span class="stat-num" id="statViewers">—</span><span class="stat-label">Viewers now</span></div>
+        <div class="stat"><span class="stat-num" id="statPeak">—</span><span class="stat-label">Peak viewers</span></div>
+        <div class="stat"><span class="stat-num" id="statWatch">—</span><span class="stat-label">Watch time</span></div>
+        <div class="stat"><span class="stat-num" id="statDuration">—</span><span class="stat-label">Live for</span></div>
+        <div class="stat"><span class="stat-num" id="statHealth">—</span><span class="stat-label">Stream health</span></div>
+      </div>
+      <canvas id="viewersChart" width="640" height="160" aria-label="Viewers over time"></canvas>
+      <p class="muted small">Graph updates while the stream is live. No stats export.</p>
+    </section>
+
+    <section class="card">
+      <h2>4. Stream history</h2>
+      <ul id="historyList" class="list"></ul>
+      <p class="muted small" id="historyEmpty">No streams yet.</p>
+    </section>
+
+    <section class="card">
+      <h2>Help — text guide</h2>
+      <details><summary>How to go live</summary><p>1. Sign in. 2. Upload a video (or paste a Drive link, or pick from your library) and preview it. 3. Fill in title, quality, privacy and where to go live. 4. Press Go Live. The cloud server streams the loop — you can close the tab or switch your phone off.</p></details>
+      <details><summary>How to connect YouTube / Facebook</summary><p>Either sign in with Google and pick your YouTube channel, or paste the Stream Key + RTMP URL from YouTube Studio → Go Live → Stream, and from Facebook → Live → Use Stream Key. Keys stay hidden; use Show only when you need to check them.</p></details>
+      <details><summary>Why did my stream stop?</summary><p>Check the status card — if the server auto-restarted, it resumes by itself. If a platform rejected the stream, check that the Stream Key is still valid and that the video is yours (copyrighted video from someone else can be blocked). If only one platform failed, the other keeps streaming.</p></details>
+      <details><summary>Storage full?</summary><p>Videos live on the cloud server (200 GB free). Delete old videos from the Library to free space, then upload again. Firebase Storage is not used.</p></details>
+      <details><summary>How long can a stream run?</summary><p>Unlimited — the server auto-restarts the stream session when a platform ends it, and the loop keeps going until you press Stop or the timer ends it.</p></details>
+    </section>
+  </section>
+</main>
+<footer class="foot muted small">LoopCast · personal use for now · streams only videos you own or have rights to</footer>
+<script src="app.js"></script>
+</body>
+</html>
