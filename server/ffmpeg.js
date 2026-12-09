@@ -37,6 +37,10 @@ if (!FFMPEG_BIN) {
 if (!FFMPEG_BIN) FFMPEG_BIN = "ffmpeg";
 
 const QUALITY = {
+  // 360p is the light preset for small free servers (Railway trial,
+  // 512 MB): no upscale from 640x360 source, ultrafast, 1 thread.
+  // VP9 -> x264 at 720p/veryfast was OOM-killed on Railway 2026-12-09.
+  "360p":  { scale: "640:360",  videoBitrate: "800k",  maxrate: "900k",  bufsize: "1800k",  audioBitrate: "96k" },
   "720p":  { scale: "1280:720",  videoBitrate: "2500k", maxrate: "2800k", bufsize: "5600k", audioBitrate: "128k" },
   "1080p": { scale: "1920:1080", videoBitrate: "4500k", maxrate: "5000k", bufsize: "10000k", audioBitrate: "160k" },
   "2160p": { scale: "3840:2160", videoBitrate: "12000k", maxrate: "13500k", bufsize: "27000k", audioBitrate: "192k" },
@@ -45,13 +49,15 @@ const QUALITY = {
 /** Build the ffmpeg argument list for one platform. */
 function buildArgs(videoPath, rtmpUrl, quality) {
   const q = QUALITY[quality] || QUALITY["720p"];
+  const light = quality === "360p"; // small free server: 1 thread, ultrafast
   return [
     "-stream_loop", "-1",   // infinite loop
     "-re",                  // read input at native frame rate (real-time)
     "-i", videoPath,
+    ...(light ? ["-threads", "1"] : []),
     "-vf", `scale=${q.scale}`,
     "-c:v", "libx264",
-    "-preset", "veryfast",
+    "-preset", light ? "ultrafast" : "veryfast",
     "-b:v", q.videoBitrate,
     "-maxrate", q.maxrate,
     "-bufsize", q.bufsize,
@@ -175,7 +181,9 @@ class LoopStreamer {
   spawn() {
     if (this.stopped) return;
     const args = buildArgs(this.videoPath, this.rtmpUrl, this.quality);
-    this.onLog(`[${this.platform}] ffmpeg ${args.join(" ")}`);
+    // Never log the stream key: redact the last RTMP path segment.
+    const safeArgs = args.map((a) => (a === rtmpUrl ? rtmpUrl.replace(/\/[^/]+$/, "/***") : a));
+    this.onLog(`[${this.platform}] ffmpeg ${safeArgs.join(" ")}`);
     this.proc = spawn(FFMPEG_BIN, args, { stdio: ["ignore", "pipe", "pipe"] });
     this.onState(this.platform, "live");
     let lastErr = "";
