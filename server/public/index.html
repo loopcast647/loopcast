@@ -102,9 +102,12 @@
       <h3>Preview</h3>
       <video id="previewVideo" class="preview" controls preload="metadata" playsinline></video>
       <p class="muted small" id="previewNote">Choose a video to preview it here before going live.</p>
+      <div class="row" style="margin-top:12px">
+        <button class="btn primary" type="button" id="nextToStep2">Next → Step 2: Stream setup</button>
+      </div>
     </section>
 
-    <section class="card" id="setupCard">
+    <section class="card hidden" id="setupCard">
       <h2><span class="step-num">2</span> Stream setup</h2>
       <form id="streamForm" class="stack">
         <div class="grid2">
@@ -242,11 +245,24 @@
 
         <label class="check"><input type="checkbox" id="swapMidstream"> Allow changing the video mid-stream without stopping (if off, changing the video stops and restarts the stream)</label>
 
-        <div class="row cta-row" id="ctaRow">
-          <button class="btn primary big live-btn" type="submit" id="goLiveBtn">▶ Go Live</button>
-          <button class="btn" type="button" id="scheduleBtn">Schedule stream</button>
+        <div class="row">
+          <button class="btn ghost" type="button" id="backToStep1">← Back</button>
+          <button class="btn primary" type="button" id="nextToStep3">Next → Step 3: Go Live</button>
         </div>
       </form>
+    </section>
+
+    <section class="card hidden" id="goLiveCard">
+      <h2><span class="step-num">3</span> Go Live</h2>
+      <p class="muted">Check everything once, then start your loop stream.</p>
+      <ul class="list" id="reviewList"></ul>
+      <div class="row cta-row" id="ctaRow">
+        <button class="btn primary big live-btn" type="submit" form="streamForm" id="goLiveBtn">▶ Go Live</button>
+        <button class="btn" type="button" id="scheduleBtn">Schedule stream</button>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn ghost" type="button" id="backToStep2">← Back to setup</button>
+      </div>
     </section>
 
     <section class="card">

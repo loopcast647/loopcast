@@ -48,9 +48,9 @@ input.narrow { width: 90px; display: inline-block; }
 .btn.big { font-size: 17px; padding: 13px 28px; }
 .btn.live-btn { background: linear-gradient(135deg, #ef4444, #f97316); border-color: transparent; color: #fff; box-shadow: 0 8px 22px rgba(239,68,68,.4); flex: 1; min-width: 200px; }
 .cta-row { position: sticky; bottom: 12px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--border); border-radius: 16px; padding: 12px; backdrop-filter: blur(8px); }
-/* Room below the setup card so the sticky Go Live bar never covers the
-   YouTube / Facebook cards while scrolling. */
-#setupCard { padding-bottom: 120px; }
+/* Room below the Go Live card so the sticky Go Live bar never covers
+   the review list while scrolling. */
+#goLiveCard { padding-bottom: 120px; }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 .divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 18px 0; }
 .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--border); }

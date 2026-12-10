@@ -406,32 +406,66 @@ $("destFb").addEventListener("change", () => {
 });
 syncKeyBoxes();
 
-/* ---------- Steps wizard: Step 1 must finish before Step 2, etc. ---------- */
+/* ---------- Steps wizard: only one step's details visible at a time.
+   Step 1 → Next → Step 2 → Next → Step 3 (Go Live). A step opens
+   only after the previous one is complete. (2026-12-10, user feedback.) */
+let currentStep = 1;
+function escHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function canGoTo(n) {
+  if (n === 1) return true;
+  if (n === 2) return !!selectedVideo;
+  return !!selectedVideo && $("titleInput").value.trim().length > 0;
+}
+function fillReview() {
+  const where = [$("destYt").checked ? "YouTube" : "", $("destFb").checked ? "Facebook" : ""].filter(Boolean).join(" + ") || "—";
+  const rows = [
+    ["Video", selectedVideo ? selectedVideo.name : "—"],
+    ["Title", $("titleInput").value.trim() || "—"],
+    ["Where to go live", where],
+    ["Quality", $("qualitySelect").value],
+    ["Privacy", $("privacySelect").value],
+  ];
+  $("reviewList").innerHTML = rows.map(([k, v]) => `<li><span>${escHtml(k)}</span><strong>${escHtml(v)}</strong></li>`).join("");
+}
+function showStep(n) {
+  if (!canGoTo(n)) {
+    showError(n === 2 ? "Pehle video choose karo (Step 1) — upload, Drive link, ya Library." : "Pehle video choose karo aur stream ka title bharo (Step 1–2).");
+    return;
+  }
+  currentStep = n;
+  $("videoCard").classList.toggle("hidden", n !== 1);
+  $("setupCard").classList.toggle("hidden", n !== 2);
+  $("goLiveCard").classList.toggle("hidden", n !== 3);
+  if (n === 3) fillReview();
+  updateSteps();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
 function updateSteps() {
   const hasVideo = !!selectedVideo;
   const hasTitle = $("titleInput").value.trim().length > 0;
   const s1 = $("step1"), s2 = $("step2"), s3 = $("step3");
   s1.classList.toggle("done", hasVideo);
-  s1.classList.toggle("active", !hasVideo);
+  s1.classList.toggle("active", currentStep === 1);
   s1.querySelector(".step-state").textContent = hasVideo ? "✓ Done" : "Start here";
   s2.classList.toggle("locked", !hasVideo);
   s2.classList.toggle("done", hasVideo && hasTitle);
-  s2.classList.toggle("active", hasVideo && !hasTitle);
+  s2.classList.toggle("active", currentStep === 2);
   s2.querySelector(".step-state").textContent = !hasVideo ? "Locked" : (hasTitle ? "✓ Done" : "Fill the title");
   s3.classList.toggle("locked", !(hasVideo && hasTitle));
-  s3.classList.toggle("active", hasVideo && hasTitle);
+  s3.classList.toggle("active", currentStep === 3);
   s3.querySelector(".step-state").textContent = (hasVideo && hasTitle) ? "Ready — press Go Live" : "Locked";
+  $("nextToStep2").disabled = !hasVideo;
+  $("nextToStep3").disabled = !(hasVideo && hasTitle);
 }
-[["step1", "videoCard"], ["step2", "setupCard"], ["step3", "ctaRow"]].forEach(([id, target]) => {
-  $(id).addEventListener("click", () => {
-    // Any step opens its portion so the user can see it; the gate stays
-    // on Go Live itself (no video / no title = cannot start).
-    document.getElementById(target).scrollIntoView({ behavior: "smooth", block: "start" });
-    if ($(id).classList.contains("locked")) {
-      showInfo(id === "step2" ? "Step 2 dekh sakte ho — Go Live ke liye pehle Step 1 me video choose karo." : "Go Live ke liye pehle video choose karo aur title bharo (Step 1–2).");
-    }
-  });
-});
+$("step1").addEventListener("click", () => showStep(1));
+$("step2").addEventListener("click", () => showStep(2));
+$("step3").addEventListener("click", () => showStep(3));
+$("nextToStep2").addEventListener("click", () => showStep(2));
+$("nextToStep3").addEventListener("click", () => showStep(3));
+$("backToStep1").addEventListener("click", () => showStep(1));
+$("backToStep2").addEventListener("click", () => showStep(2));
 $("titleInput").addEventListener("input", updateSteps);
 updateSteps();
 document.querySelectorAll('input[name="startMode"]').forEach((r) => {
