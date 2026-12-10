@@ -424,12 +424,12 @@ function updateSteps() {
 }
 [["step1", "videoCard"], ["step2", "setupCard"], ["step3", "ctaRow"]].forEach(([id, target]) => {
   $(id).addEventListener("click", () => {
-    if ($(id).classList.contains("locked")) {
-      showError(id === "step2" ? "Pehle video choose karo (Step 1) — upload, Drive link, ya Library." : "Pehle Step 2 poora karo — stream ka title bharo.");
-      document.getElementById(id === "step2" ? "videoCard" : "setupCard").scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
+    // Any step opens its portion so the user can see it; the gate stays
+    // on Go Live itself (no video / no title = cannot start).
     document.getElementById(target).scrollIntoView({ behavior: "smooth", block: "start" });
+    if ($(id).classList.contains("locked")) {
+      showInfo(id === "step2" ? "Step 2 dekh sakte ho — Go Live ke liye pehle Step 1 me video choose karo." : "Go Live ke liye pehle video choose karo aur title bharo (Step 1–2).");
+    }
   });
 });
 $("titleInput").addEventListener("input", updateSteps);
