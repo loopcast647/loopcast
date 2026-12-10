@@ -45,11 +45,6 @@
 
   <!-- ============ APP ============ -->
   <section id="appView" class="hidden">
-    <div class="steps">
-      <div class="step active" id="step1"><b>1</b>Choose video<span class="step-state">Start here</span></div>
-      <div class="step locked" id="step2"><b>2</b>Set up stream<span class="step-state">Locked</span></div>
-      <div class="step locked" id="step3"><b>3</b>Go Live<span class="step-state">Locked</span></div>
-    </div>
     <section class="card status-card" id="statusCard">
       <div class="status-dot" id="statusDot"></div>
       <div class="grow">
@@ -62,6 +57,18 @@
       </div>
     </section>
 
+    <div class="app-tabs" role="tablist">
+      <button class="app-tab active" type="button" id="tabStreamBtn">▶ Stream</button>
+      <button class="app-tab" type="button" id="tabDashBtn">Dashboard</button>
+      <button class="app-tab" type="button" id="tabHelpBtn">Help</button>
+    </div>
+
+    <div id="streamView">
+    <div class="steps">
+      <div class="step active" id="step1"><b>1</b>Choose video<span class="step-state">Start here</span></div>
+      <div class="step locked" id="step2"><b>2</b>Set up stream<span class="step-state">Locked</span></div>
+      <div class="step locked" id="step3"><b>3</b>Go Live<span class="step-state">Locked</span></div>
+    </div>
     <section class="card" id="videoCard">
       <h2><span class="step-num">1</span> Choose a video</h2>
       <div class="tabs" role="tablist">
@@ -264,9 +271,11 @@
         <button class="btn ghost" type="button" id="backToStep2">← Back to setup</button>
       </div>
     </section>
+    </div>
 
+    <div id="dashboardView" class="hidden">
     <section class="card">
-      <h2><span class="step-num">3</span> Dashboard — live stats</h2>
+      <h2>Dashboard — live stats</h2>
       <div class="stat-grid">
         <div class="stat"><span class="stat-num" id="statViewers">—</span><span class="stat-label">Viewers now</span></div>
         <div class="stat"><span class="stat-num" id="statPeak">—</span><span class="stat-label">Peak viewers</span></div>
@@ -279,11 +288,13 @@
     </section>
 
     <section class="card">
-      <h2><span class="step-num">4</span> Stream history</h2>
+      <h2>Stream history</h2>
       <ul id="historyList" class="list"></ul>
       <p class="muted small" id="historyEmpty">No streams yet.</p>
     </section>
+    </div>
 
+    <div id="helpView" class="hidden">
     <section class="card">
       <h2>Help — text guide</h2>
       <details><summary>How to go live</summary><p>1. Sign in. 2. Upload a video (or paste a Drive link, or pick from your library) and preview it. 3. Fill in title, quality, privacy and where to go live. 4. Press Go Live. The cloud server streams the loop — you can close the tab or switch your phone off.</p></details>
@@ -292,6 +303,7 @@
       <details><summary>Storage full?</summary><p>Videos live on the cloud server (200 GB free). Delete old videos from the Library to free space, then upload again. Firebase Storage is not used.</p></details>
       <details><summary>How long can a stream run?</summary><p>Unlimited — the server auto-restarts the stream session when a platform ends it, and the loop keeps going until you press Stop or the timer ends it.</p></details>
     </section>
+    </div>
   </section>
 </main>
 <footer class="foot muted small">LoopCast · personal use for now · streams only videos you own or have rights to</footer>

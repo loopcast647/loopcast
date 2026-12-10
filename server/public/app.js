@@ -468,6 +468,21 @@ $("backToStep1").addEventListener("click", () => showStep(1));
 $("backToStep2").addEventListener("click", () => showStep(2));
 $("titleInput").addEventListener("input", updateSteps);
 updateSteps();
+
+/* ---------- Top tabs: Stream / Dashboard / Help ---------- */
+function switchAppTab(name) {
+  $("streamView").classList.toggle("hidden", name !== "stream");
+  $("dashboardView").classList.toggle("hidden", name !== "dashboard");
+  $("helpView").classList.toggle("hidden", name !== "help");
+  $("tabStreamBtn").classList.toggle("active", name === "stream");
+  $("tabDashBtn").classList.toggle("active", name === "dashboard");
+  $("tabHelpBtn").classList.toggle("active", name === "help");
+  if (name === "dashboard") { refreshStatus(); loadHistory(); }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+$("tabStreamBtn").addEventListener("click", () => switchAppTab("stream"));
+$("tabDashBtn").addEventListener("click", () => switchAppTab("dashboard"));
+$("tabHelpBtn").addEventListener("click", () => switchAppTab("help"));
 document.querySelectorAll('input[name="startMode"]').forEach((r) => {
   r.addEventListener("change", () => {
     $("scheduleBox").classList.toggle("hidden", document.querySelector('input[name="startMode"]:checked').value !== "schedule");
@@ -574,6 +589,7 @@ $("streamForm").addEventListener("submit", async (e) => {
         startedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
       showInfo("You're live! The loop is running on the cloud server.");
+      switchAppTab("dashboard");
       refreshStatus();
     }
   } catch (err) {
