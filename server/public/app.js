@@ -232,6 +232,7 @@ async function runUploadChunks() {
     setUploadProgress(st.file.size, st.file.size, "Finishing upload…");
     const done = await serverUploadFetch("/api/upload/complete", { body: { uploadId: st.uploadId } });
     selectedVideo = { kind: "file", name: st.file.name, serverFile: done.serverFile, fileId: done.fileId, size: done.size };
+    updateSteps();
     await db.collection("videos").add({
       uid: currentUser.uid, name: st.file.name, serverFile: done.serverFile, fileId: done.fileId,
       size: done.size, createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -277,6 +278,7 @@ $("useLinkBtn").addEventListener("click", () => {
     return;
   }
   selectedVideo = { kind: "link", name: link.split("/").pop() || "Linked video", link };
+  updateSteps();
   setPreview(link, "Linked video");
   $("linkStatus").textContent = "Link saved. The server will download the video from it when the stream starts.";
   showInfo("Video link saved.");
@@ -322,6 +324,7 @@ async function loadLibrary() {
     useBtn.className = "btn small"; useBtn.textContent = "Use";
     useBtn.addEventListener("click", async () => {
       selectedVideo = { kind: "library", name: v.name, serverFile: v.serverFile, fileId: v.fileId, size: v.size };
+      updateSteps();
       // Preview a library video by streaming it from the Oracle server disk.
       try {
         const blob = await previewFromServer(v.fileId);
@@ -341,6 +344,7 @@ async function loadLibrary() {
       }
       await doc.ref.delete();
       if (selectedVideo && selectedVideo.fileId === v.fileId) selectedVideo = null;
+      updateSteps();
       loadLibrary();
     });
     li.append(useBtn, delBtn);
@@ -379,6 +383,7 @@ $("templateSelect").addEventListener("change", () => {
   if (!opt || !opt.value) return;
   $("titleInput").value = opt.dataset.title || "";
   $("descInput").value = opt.dataset.desc || "";
+  updateSteps();
 });
 
 /* ---------- Stream setup: conditional fields ---------- */
@@ -400,6 +405,35 @@ $("destFb").addEventListener("change", () => {
   syncKeyBoxes();
 });
 syncKeyBoxes();
+
+/* ---------- Steps wizard: Step 1 must finish before Step 2, etc. ---------- */
+function updateSteps() {
+  const hasVideo = !!selectedVideo;
+  const hasTitle = $("titleInput").value.trim().length > 0;
+  const s1 = $("step1"), s2 = $("step2"), s3 = $("step3");
+  s1.classList.toggle("done", hasVideo);
+  s1.classList.toggle("active", !hasVideo);
+  s1.querySelector(".step-state").textContent = hasVideo ? "✓ Done" : "Start here";
+  s2.classList.toggle("locked", !hasVideo);
+  s2.classList.toggle("done", hasVideo && hasTitle);
+  s2.classList.toggle("active", hasVideo && !hasTitle);
+  s2.querySelector(".step-state").textContent = !hasVideo ? "Locked" : (hasTitle ? "✓ Done" : "Fill the title");
+  s3.classList.toggle("locked", !(hasVideo && hasTitle));
+  s3.classList.toggle("active", hasVideo && hasTitle);
+  s3.querySelector(".step-state").textContent = (hasVideo && hasTitle) ? "Ready — press Go Live" : "Locked";
+}
+[["step1", "videoCard"], ["step2", "setupCard"], ["step3", "ctaRow"]].forEach(([id, target]) => {
+  $(id).addEventListener("click", () => {
+    if ($(id).classList.contains("locked")) {
+      showError(id === "step2" ? "Pehle video choose karo (Step 1) — upload, Drive link, ya Library." : "Pehle Step 2 poora karo — stream ka title bharo.");
+      document.getElementById(id === "step2" ? "videoCard" : "setupCard").scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    document.getElementById(target).scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+});
+$("titleInput").addEventListener("input", updateSteps);
+updateSteps();
 document.querySelectorAll('input[name="startMode"]').forEach((r) => {
   r.addEventListener("change", () => {
     $("scheduleBox").classList.toggle("hidden", document.querySelector('input[name="startMode"]:checked').value !== "schedule");

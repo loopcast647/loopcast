@@ -46,9 +46,9 @@
   <!-- ============ APP ============ -->
   <section id="appView" class="hidden">
     <div class="steps">
-      <div class="step"><b>1</b>Choose video</div>
-      <div class="step"><b>2</b>Set up stream</div>
-      <div class="step"><b>3</b>Go Live</div>
+      <div class="step active" id="step1"><b>1</b>Choose video<span class="step-state">Start here</span></div>
+      <div class="step locked" id="step2"><b>2</b>Set up stream<span class="step-state">Locked</span></div>
+      <div class="step locked" id="step3"><b>3</b>Go Live<span class="step-state">Locked</span></div>
     </div>
     <section class="card status-card" id="statusCard">
       <div class="status-dot" id="statusDot"></div>
@@ -62,7 +62,7 @@
       </div>
     </section>
 
-    <section class="card">
+    <section class="card" id="videoCard">
       <h2><span class="step-num">1</span> Choose a video</h2>
       <div class="tabs" role="tablist">
         <button class="tab active" type="button" data-tab="fileTab">Upload file</button>
@@ -104,7 +104,7 @@
       <p class="muted small" id="previewNote">Choose a video to preview it here before going live.</p>
     </section>
 
-    <section class="card">
+    <section class="card" id="setupCard">
       <h2><span class="step-num">2</span> Stream setup</h2>
       <form id="streamForm" class="stack">
         <div class="grid2">
@@ -242,7 +242,7 @@
 
         <label class="check"><input type="checkbox" id="swapMidstream"> Allow changing the video mid-stream without stopping (if off, changing the video stops and restarts the stream)</label>
 
-        <div class="row cta-row">
+        <div class="row cta-row" id="ctaRow">
           <button class="btn primary big live-btn" type="submit" id="goLiveBtn">▶ Go Live</button>
           <button class="btn" type="button" id="scheduleBtn">Schedule stream</button>
         </div>

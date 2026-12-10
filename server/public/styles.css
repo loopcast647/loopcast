@@ -63,10 +63,16 @@ html[data-theme="dark"] .info { background: #052e16; color: #bbf7d0; border-colo
 .google-btn:hover { filter: none; background: #f8fafc; }
 .g-mark { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, #4285f4, #34a853 55%, #fbbc05 75%, #ea4335); color: #fff; font-weight: 800; font-size: 13px; }
 
-/* Steps indicator */
+/* Steps indicator — a real wizard, not just labels */
 .steps { display: flex; gap: 8px; margin: 4px 0 16px; }
-.step { flex: 1; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 8px 4px; }
-.step b { display: block; font-size: 15px; color: var(--text); }
+.step { flex: 1; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); background: var(--surface); border: 2px solid var(--border); border-radius: 16px; padding: 10px 4px; cursor: pointer; transition: border-color .15s, box-shadow .15s, opacity .15s; }
+.step b { display: block; font-size: 16px; color: var(--text); }
+.step-state { display: block; font-size: 11px; font-weight: 600; margin-top: 2px; }
+.step.active { border-color: var(--accent2); color: var(--text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent2) 22%, transparent); }
+.step.active .step-state { color: var(--accent2); }
+.step.done { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.step.done .step-state { color: var(--accent); }
+.step.locked { opacity: .55; cursor: not-allowed; }
 
 /* Status card */
 .status-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-left: 5px solid var(--border); }
